@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Voice UPI Prototype</title>
+</head>
+<body>
+  <h2>🎤 Voice UPI Demo (Hindi + English + Marathi)</h2>
+  <p>Bas bolo: <br>
+  👉 English: "Pay 200 rupees to Ramesh"<br>
+  👉 Hindi: "Ramesh ko do sau rupaye bhejo"<br>
+  👉 Marathi: "Ramesh la don shambe rupye pathva"</p>
+
+  <script>
+    // ============ SPEECH SETUP ============
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = "hi-IN"; // default Hindi, auto detects English/Marathi too
+
+    // Helper: speak function
+    function speak(text) {
+      const msg = new SpeechSynthesisUtterance(text);
+      msg.lang = "hi-IN";
+      window.speechSynthesis.speak(msg);
+    }
+
+    // Map Hindi/Marathi numbers to digits
+    const numberMap = {
+      "ek": 1, "do": 2, "teen": 3, "char": 4, "paanch": 5,
+      "das": 10, "bees": 20, "pachas": 50,
+      "sau": 100, "do sau": 200, "paanch sau": 500, "hazaar": 1000,
+      "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5,
+      "दस": 10, "बीस": 20, "पचास": 50, "सौ": 100,
+      "दो सौ": 200, "पांच सौ": 500, "हजार": 1000
+    };
+
+    // Current transaction state
+    let state = "idle";
+    let payee = "";
+    let amount = 0;
+
+    // Start listening
+    recognition.start();
+    speak("Namaste! Kaunse transaction karna hai?");
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[event.results.length - 1][0].transcript.toLowerCase();
+      console.log("Heard:", transcript);
+
+      if (state === "idle") {
+        // Look for "pay/send/bhejo/pathva"
+        if (transcript.includes("bhejo") || transcript.includes("send") || transcript.includes("pay") || transcript.includes("pathva")) {
+          // Extract name (last word usually) and number
+          payee = transcript.split(" ")[0]; // simple extract name
+          amount = extractNumber(transcript);
+
+          if (amount > 0) {
+            state = "confirm";
+            speak(`${amount} rupaye ${payee} ko bhejne hain. Kya confirm karna hai?`);
+          } else {
+            speak("Amount samajh nahi aaya, dobara bolo.");
+          }
+        }
+      }
+      else if (state === "confirm") {
+        if (transcript.includes("haan") || transcript.includes("yes")) {
+          state = "pin";
+          speak("PIN bolo.");
+        } else {
+          state = "idle";
+          speak("Transaction cancel kar diya.");
+        }
+      }
+      else if (state === "pin") {
+        if (transcript.includes("1234")) {
+          state = "done";
+          speak(`Transaction successful. ${amount} rupaye ${payee} ko bhej diye gaye.`);
+        } else {
+          speak("Galat PIN, dobara bolo.");
+        }
+      }
+    };
+
+    // Helper: number extraction
+    function extractNumber(text) {
+      let num = 0;
+      // Check Hindi/Marathi words
+      for (let word in numberMap) {
+        if (text.includes(word)) {
+          num = numberMap[word];
+        }
+      }
+      // Check digits
+      const match = text.match(/\d+/);
+      if (match) num = parseInt(match[0]);
+      return num;
+    }
+  </script>
+</body>
+</html>
